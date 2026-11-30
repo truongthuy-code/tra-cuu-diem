@@ -301,6 +301,37 @@ async function startServer() {
   });
 
   // =========================================================================
+  // API 404 & JSON ERROR HANDLERS (Never fall through to HTML for /api/*)
+  // =========================================================================
+
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'Không tìm thấy đường dẫn API yêu cầu.' });
+  });
+
+  app.use(
+    (
+      err: unknown,
+      req: express.Request,
+      res: express.Response,
+      next: express.NextFunction
+    ) => {
+      if (req.path.startsWith('/api')) {
+        console.error('Unhandled API error:', err);
+        const status =
+          typeof (err as { status?: unknown })?.status === 'number'
+            ? (err as { status: number }).status
+            : 500;
+        const message =
+          status === 400
+            ? 'Dữ liệu gửi lên không đúng định dạng JSON.'
+            : 'Máy chủ gặp sự cố khi xử lý yêu cầu. Vui lòng thử lại.';
+        return res.status(status).json({ error: message });
+      }
+      return next(err);
+    }
+  );
+
+  // =========================================================================
   // VITE / STATIC SERVING
   // =========================================================================
 

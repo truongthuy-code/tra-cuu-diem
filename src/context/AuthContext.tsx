@@ -47,6 +47,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const idToken = await currentUser.getIdToken();
       const headers = new Headers(init?.headers);
       headers.set('Authorization', `Bearer ${idToken}`);
+      if (!headers.has('Accept')) {
+        headers.set('Accept', 'application/json');
+      }
       if (init?.body && !headers.has('Content-Type')) {
         headers.set('Content-Type', 'application/json');
       }

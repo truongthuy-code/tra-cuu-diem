@@ -29,6 +29,7 @@ import {
   exportGradebookToExcel,
   parseGradebookExcel,
 } from '../utils/excelParser';
+import { parseJsonResponse } from '../lib/api';
 import { ImportPreviewModal } from './ImportPreviewModal';
 
 interface TeacherDashboardProps {
@@ -103,10 +104,10 @@ export function TeacherDashboard({ onGoToStudentPortal }: TeacherDashboardProps)
       setLoadingMeta(true);
       try {
         const res = await authFetch('/api/teacher/meta');
-        const data: TeacherMetaResponse & { error?: string } = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || 'Không thể tải danh mục lớp học.');
-        }
+        const data = await parseJsonResponse<TeacherMetaResponse>(
+          res,
+          'Không thể tải danh mục lớp học.'
+        );
         setMeta(data);
 
         const nextYearId =
@@ -176,10 +177,10 @@ export function TeacherDashboard({ onGoToStudentPortal }: TeacherDashboardProps)
         semester: selectedSemester,
       });
       const res = await authFetch(`/api/teacher/grades?${qs.toString()}`);
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Không thể tải bảng điểm lớp học.');
-      }
+      const data = await parseJsonResponse<TeacherGradesResponse>(
+        res,
+        'Không thể tải bảng điểm lớp học.'
+      );
       setGradesData(data);
     } catch (err: unknown) {
       showNotice(
@@ -250,10 +251,17 @@ export function TeacherDashboard({ onGoToStudentPortal }: TeacherDashboardProps)
         method: 'POST',
         body: JSON.stringify(payload),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Lỗi khi nhập sổ điểm.');
-      }
+      const data = await parseJsonResponse<{
+        importedClasses: number;
+        upsertedStudents: number;
+        upsertedGrades: number;
+        lastSelection?: {
+          academicYearId: string;
+          classId: string;
+          subjectId: string;
+          semester: string;
+        } | null;
+      }>(res, 'Lỗi khi nhập sổ điểm.');
       setParsedWorkbook(null);
       showNotice(
         'success',
@@ -306,10 +314,7 @@ export function TeacherDashboard({ onGoToStudentPortal }: TeacherDashboardProps)
         method: 'PATCH',
         body: JSON.stringify(editDraft),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Không thể lưu điểm.');
-      }
+      await parseJsonResponse(res, 'Không thể lưu điểm.');
       setEditingGradeId(null);
       setEditDraft(null);
       await fetchGrades();
@@ -344,10 +349,10 @@ export function TeacherDashboard({ onGoToStudentPortal }: TeacherDashboardProps)
           showDtbMhk: params.showDtbMhk,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Không thể cập nhật trạng thái hiển thị.');
-      }
+      const data = await parseJsonResponse<{ updatedCount: number }>(
+        res,
+        'Không thể cập nhật trạng thái hiển thị.'
+      );
       await fetchGrades();
 
       if (typeof params.isPublished === 'boolean') {
@@ -388,10 +393,10 @@ export function TeacherDashboard({ onGoToStudentPortal }: TeacherDashboardProps)
       const res = await authFetch(`/api/teacher/class-grades?${qs.toString()}`, {
         method: 'DELETE',
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Không thể xóa bảng điểm lớp.');
-      }
+      const data = await parseJsonResponse<{ deletedCount: number }>(
+        res,
+        'Không thể xóa bảng điểm lớp.'
+      );
       setConfirmDeleteClass(false);
       showNotice('success', `Đã xóa ${data.deletedCount} bản ghi điểm của lớp.`);
       await fetchGrades();

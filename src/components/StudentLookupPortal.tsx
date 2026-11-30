@@ -1,12 +1,17 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   BookOpen,
   Lock,
+  RotateCw,
   Search,
   UserCheck,
 } from 'lucide-react';
 import type { PublicLookupOption, StudentLookupResult } from '../types/gradebook';
+import {
+  fetchPublicLookupOptions,
+  lookupPublicStudentGrade,
+} from '../lib/api';
 
 interface StudentLookupPortalProps {
   isTeacherSignedIn: boolean;
@@ -37,40 +42,36 @@ export function StudentLookupPortal({
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [result, setResult] = useState<StudentLookupResult | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    async function loadOptions() {
-      setLoadingOptions(true);
-      setOptionsError(null);
-      try {
-        const res = await fetch('/api/public/options');
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || 'Không thể tải danh mục tra cứu.');
-        }
-        if (!active) return;
-        const list: PublicLookupOption[] = data.options || [];
-        setOptions(list);
-        if (list.length > 0) {
-          // Default automatically to the latest published option
-          setSelectedYearId(list[0].academicYearId);
-          setSelectedSemester(list[0].semester);
-          setSelectedSubjectId(list[0].subjectId);
-        }
-      } catch (err: unknown) {
-        if (!active) return;
-        setOptionsError(
-          err instanceof Error ? err.message : 'Không thể kết nối đến máy chủ.'
-        );
-      } finally {
-        if (active) setLoadingOptions(false);
+  const loadOptions = useCallback(async () => {
+    setLoadingOptions(true);
+    setOptionsError(null);
+    try {
+      const list = await fetchPublicLookupOptions();
+      setOptions(list);
+      if (list.length > 0) {
+        // Default automatically to the latest published option
+        setSelectedYearId(list[0].academicYearId);
+        setSelectedSemester(list[0].semester);
+        setSelectedSubjectId(list[0].subjectId);
+      } else {
+        setSelectedYearId('');
+        setSelectedSemester('');
+        setSelectedSubjectId('');
       }
+    } catch (err: unknown) {
+      setOptionsError(
+        err instanceof Error
+          ? err.message
+          : 'Không thể kết nối đến máy chủ tra cứu điểm.'
+      );
+    } finally {
+      setLoadingOptions(false);
     }
-    loadOptions();
-    return () => {
-      active = false;
-    };
   }, []);
+
+  useEffect(() => {
+    loadOptions();
+  }, [loadOptions]);
 
   const academicYears = useMemo(() => {
     const map = new Map<string, string>();
@@ -148,24 +149,19 @@ export function StudentLookupPortal({
     setResult(null);
 
     try {
-      const res = await fetch('/api/public/lookup', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          studentCode: trimmedCode,
-          subjectId: selectedSubjectId,
-          semester: selectedSemester,
-          academicYearId: selectedYearId || undefined,
-        }),
+      const record = await lookupPublicStudentGrade({
+        studentCode: trimmedCode,
+        subjectId: selectedSubjectId,
+        semester: selectedSemester,
+        academicYearId: selectedYearId || undefined,
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setLookupError(data.error || 'Không tìm thấy kết quả điểm phù hợp.');
-        return;
-      }
-      setResult(data.result);
-    } catch {
-      setLookupError('Không thể tra cứu điểm vào lúc này. Vui lòng thử lại.');
+      setResult(record);
+    } catch (err: unknown) {
+      setLookupError(
+        err instanceof Error
+          ? err.message
+          : 'Không thể tra cứu điểm vào lúc này. Vui lòng thử lại.'
+      );
     } finally {
       setSearching(false);
     }
@@ -246,9 +242,19 @@ export function StudentLookupPortal({
               <div className="h-12 rounded-lg bg-slate-100" />
             </div>
           ) : optionsError ? (
-            <div className="flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-              <span>{optionsError}</span>
+            <div className="flex flex-col gap-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                <span>{optionsError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={loadOptions}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-300 bg-white px-3.5 py-2 text-xs font-semibold text-red-800 transition-colors hover:bg-red-100 whitespace-nowrap shrink-0"
+              >
+                <RotateCw className="h-3.5 w-3.5" />
+                <span>Thử lại</span>
+              </button>
             </div>
           ) : options.length === 0 ? (
             <div className="py-6 text-center">
