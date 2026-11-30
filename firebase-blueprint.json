@@ -1,0 +1,201 @@
+{
+  "entities": {
+    "TeacherProfile": {
+      "title": "TeacherProfile",
+      "description": "Authenticated teacher profile synced from Firebase Auth.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 150 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "AcademicYear": {
+      "title": "AcademicYear",
+      "description": "Academic year owned by a teacher (e.g. 2022-2023).",
+      "type": "object",
+      "properties": {
+        "teacherId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 30 },
+        "isActive": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["teacherId", "name", "isActive", "updatedAt"]
+    },
+    "Subject": {
+      "title": "Subject",
+      "description": "School subject managed by a teacher (e.g. Tin học).",
+      "type": "object",
+      "properties": {
+        "teacherId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["teacherId", "name", "updatedAt"]
+    },
+    "SchoolClass": {
+      "title": "SchoolClass",
+      "description": "Class belonging to an academic year and teacher (e.g. 12/10).",
+      "type": "object",
+      "properties": {
+        "teacherId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 50 },
+        "academicYearId": { "type": "string", "maxLength": 128 },
+        "academicYearName": { "type": "string", "maxLength": 30 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["teacherId", "name", "academicYearId", "academicYearName", "updatedAt"]
+    },
+    "GradeRecord": {
+      "title": "GradeRecord",
+      "description": "Private teacher-owned gradebook record for one student in one subject and semester.",
+      "type": "object",
+      "properties": {
+        "teacherId": { "type": "string", "maxLength": 128 },
+        "academicYearId": { "type": "string", "maxLength": 128 },
+        "academicYearName": { "type": "string", "maxLength": 30 },
+        "classId": { "type": "string", "maxLength": 128 },
+        "className": { "type": "string", "maxLength": 50 },
+        "subjectId": { "type": "string", "maxLength": 128 },
+        "subjectName": { "type": "string", "maxLength": 100 },
+        "semester": { "type": "string", "maxLength": 50 },
+        "studentCode": { "type": "string", "maxLength": 40 },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "birthDate": { "type": "string", "maxLength": 30 },
+        "tx1": { "type": "number" },
+        "tx2": { "type": "number" },
+        "tx3": { "type": "number" },
+        "tx4": { "type": "number" },
+        "tx5": { "type": "number" },
+        "gk1": { "type": "number" },
+        "ck1": { "type": "number" },
+        "dtbMhk": { "type": "number" },
+        "teacherComment": { "type": "string", "maxLength": 500 },
+        "isPublished": { "type": "boolean" },
+        "showDtbMhk": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "teacherId",
+        "academicYearId",
+        "academicYearName",
+        "classId",
+        "className",
+        "subjectId",
+        "subjectName",
+        "semester",
+        "studentCode",
+        "fullName",
+        "birthDate",
+        "teacherComment",
+        "isPublished",
+        "showDtbMhk",
+        "updatedAt"
+      ]
+    },
+    "PublishedCatalog": {
+      "title": "PublishedCatalog",
+      "description": "Public non-PII catalog of published academic year, semester, and subject combinations.",
+      "type": "object",
+      "properties": {
+        "teacherId": { "type": "string", "maxLength": 128 },
+        "academicYearId": { "type": "string", "maxLength": 128 },
+        "academicYearName": { "type": "string", "maxLength": 30 },
+        "subjectId": { "type": "string", "maxLength": 128 },
+        "subjectName": { "type": "string", "maxLength": 100 },
+        "semester": { "type": "string", "maxLength": 50 },
+        "publishedCount": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "teacherId",
+        "academicYearId",
+        "academicYearName",
+        "subjectId",
+        "subjectName",
+        "semester",
+        "publishedCount",
+        "updatedAt"
+      ]
+    },
+    "PublicLookup": {
+      "title": "PublicLookup",
+      "description": "Single-student published grade snapshot keyed by hashed (year, subject, semester, studentCode); list is strictly forbidden.",
+      "type": "object",
+      "properties": {
+        "teacherId": { "type": "string", "maxLength": 128 },
+        "academicYearId": { "type": "string", "maxLength": 128 },
+        "academicYearName": { "type": "string", "maxLength": 30 },
+        "classId": { "type": "string", "maxLength": 128 },
+        "className": { "type": "string", "maxLength": 50 },
+        "subjectId": { "type": "string", "maxLength": 128 },
+        "subjectName": { "type": "string", "maxLength": 100 },
+        "semester": { "type": "string", "maxLength": 50 },
+        "studentCode": { "type": "string", "maxLength": 40 },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "birthDate": { "type": "string", "maxLength": 30 },
+        "tx1": { "type": "number" },
+        "tx2": { "type": "number" },
+        "tx3": { "type": "number" },
+        "tx4": { "type": "number" },
+        "tx5": { "type": "number" },
+        "gk1": { "type": "number" },
+        "ck1": { "type": "number" },
+        "dtbMhk": { "type": "number" },
+        "teacherComment": { "type": "string", "maxLength": 500 },
+        "isPublished": { "type": "boolean" },
+        "showDtbMhk": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "teacherId",
+        "academicYearId",
+        "academicYearName",
+        "classId",
+        "className",
+        "subjectId",
+        "subjectName",
+        "semester",
+        "studentCode",
+        "fullName",
+        "birthDate",
+        "teacherComment",
+        "isPublished",
+        "showDtbMhk",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/teachers/{teacherId}": {
+      "schema": { "$ref": "#/entities/TeacherProfile" },
+      "description": "Teacher profile documents accessible only by the owner."
+    },
+    "/academic_years/{yearId}": {
+      "schema": { "$ref": "#/entities/AcademicYear" },
+      "description": "Academic years managed by authenticated teachers."
+    },
+    "/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/Subject" },
+      "description": "Subjects managed by authenticated teachers."
+    },
+    "/classes/{classId}": {
+      "schema": { "$ref": "#/entities/SchoolClass" },
+      "description": "Classes managed by authenticated teachers."
+    },
+    "/grades/{gradeId}": {
+      "schema": { "$ref": "#/entities/GradeRecord" },
+      "description": "Private gradebook rows accessible only by the owning teacher."
+    },
+    "/published_catalog/{catalogId}": {
+      "schema": { "$ref": "#/entities/PublishedCatalog" },
+      "description": "Public non-PII catalog of published year/semester/subject combinations."
+    },
+    "/public_lookups/{lookupId}": {
+      "schema": { "$ref": "#/entities/PublicLookup" },
+      "description": "Single-document student lookup records (get only, list denied)."
+    }
+  }
+}

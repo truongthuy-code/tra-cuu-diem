@@ -1,4 +1,10 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from 'react';
 import {
   onAuthStateChanged,
   signInWithPopup,
@@ -6,13 +12,13 @@ import {
   type User,
 } from 'firebase/auth';
 import { auth, googleAuthProvider } from '../lib/firebase';
+import { syncTeacherProfile } from '../lib/gradebookService';
 
 interface AuthContextValue {
   user: User | null;
   loading: boolean;
   signInWithGoogle: () => Promise<void>;
   logout: () => Promise<void>;
-  authFetch: (input: string, init?: RequestInit) => Promise<Response>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -25,41 +31,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       setUser(firebaseUser);
       setLoading(false);
+      if (firebaseUser) {
+        syncTeacherProfile({
+          uid: firebaseUser.uid,
+          email: firebaseUser.email || '',
+          displayName: firebaseUser.displayName || '',
+        }).catch(() => {
+          // Profile sync errors are logged via handleFirestoreError;
+          // dashboard queries will surface actionable permission messages if rules aren't configured yet.
+        });
+      }
     });
     return () => unsubscribe();
   }, []);
 
   const signInWithGoogle = useCallback(async () => {
-    await signInWithPopup(auth, googleAuthProvider);
+    const credential = await signInWithPopup(auth, googleAuthProvider);
+    if (credential.user) {
+      syncTeacherProfile({
+        uid: credential.user.uid,
+        email: credential.user.email || '',
+        displayName: credential.user.displayName || '',
+      }).catch(() => {});
+    }
   }, []);
 
   const logout = useCallback(async () => {
     await signOut(auth);
   }, []);
-
-  const authFetch = useCallback(
-    async (input: string, init?: RequestInit): Promise<Response> => {
-      const currentUser = auth.currentUser;
-      if (!currentUser) {
-        throw new Error('Bạn chưa đăng nhập tài khoản giáo viên.');
-      }
-      // Keep ID token strictly in memory; never persist to localStorage/sessionStorage
-      const idToken = await currentUser.getIdToken();
-      const headers = new Headers(init?.headers);
-      headers.set('Authorization', `Bearer ${idToken}`);
-      if (!headers.has('Accept')) {
-        headers.set('Accept', 'application/json');
-      }
-      if (init?.body && !headers.has('Content-Type')) {
-        headers.set('Content-Type', 'application/json');
-      }
-      return fetch(input, {
-        ...init,
-        headers,
-      });
-    },
-    []
-  );
 
   return (
     <AuthContext.Provider
@@ -68,7 +67,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loading,
         signInWithGoogle,
         logout,
-        authFetch,
       }}
     >
       {children}

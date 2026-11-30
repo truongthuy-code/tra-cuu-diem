@@ -1,0 +1,206 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedTeacher() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidScore(val) {
+      return val == null || (val is number && val >= 0 && val <= 10);
+    }
+
+    function isValidTeacherProfile(data, teacherId) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'updatedAt'])
+        && data.uid == request.auth.uid
+        && data.uid == teacherId
+        && data.email is string && data.email.size() <= 200
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 150))
+        && data.updatedAt == request.time;
+    }
+
+    function isValidAcademicYear(data) {
+      return data.keys().hasAll(['teacherId', 'name', 'isActive', 'updatedAt'])
+        && data.keys().hasOnly(['teacherId', 'name', 'isActive', 'updatedAt'])
+        && data.teacherId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 30
+        && data.isActive is bool
+        && data.updatedAt == request.time;
+    }
+
+    function isValidSubject(data) {
+      return data.keys().hasAll(['teacherId', 'name', 'updatedAt'])
+        && data.keys().hasOnly(['teacherId', 'name', 'updatedAt'])
+        && data.teacherId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.updatedAt == request.time;
+    }
+
+    function isValidClass(data) {
+      return data.keys().hasAll(['teacherId', 'name', 'academicYearId', 'academicYearName', 'updatedAt'])
+        && data.keys().hasOnly(['teacherId', 'name', 'academicYearId', 'academicYearName', 'updatedAt'])
+        && data.teacherId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 50
+        && isValidId(data.academicYearId)
+        && data.academicYearName is string && data.academicYearName.size() >= 1 && data.academicYearName.size() <= 30
+        && data.updatedAt == request.time;
+    }
+
+    function isValidGradePayload(data) {
+      return data.keys().hasAll([
+          'teacherId', 'academicYearId', 'academicYearName',
+          'classId', 'className', 'subjectId', 'subjectName',
+          'semester', 'studentCode', 'fullName', 'birthDate',
+          'tx1', 'tx2', 'tx3', 'tx4', 'tx5', 'gk1', 'ck1', 'dtbMhk',
+          'teacherComment', 'isPublished', 'showDtbMhk', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'teacherId', 'academicYearId', 'academicYearName',
+          'classId', 'className', 'subjectId', 'subjectName',
+          'semester', 'studentCode', 'fullName', 'birthDate',
+          'tx1', 'tx2', 'tx3', 'tx4', 'tx5', 'gk1', 'ck1', 'dtbMhk',
+          'teacherComment', 'isPublished', 'showDtbMhk', 'updatedAt'
+        ])
+        && data.teacherId == request.auth.uid
+        && isValidId(data.academicYearId)
+        && data.academicYearName is string && data.academicYearName.size() >= 1 && data.academicYearName.size() <= 30
+        && isValidId(data.classId)
+        && data.className is string && data.className.size() >= 1 && data.className.size() <= 50
+        && isValidId(data.subjectId)
+        && data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 100
+        && data.semester is string && data.semester.size() >= 1 && data.semester.size() <= 50
+        && data.studentCode is string && data.studentCode.size() >= 1 && data.studentCode.size() <= 40
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120
+        && data.birthDate is string && data.birthDate.size() <= 30
+        && isValidScore(data.tx1)
+        && isValidScore(data.tx2)
+        && isValidScore(data.tx3)
+        && isValidScore(data.tx4)
+        && isValidScore(data.tx5)
+        && isValidScore(data.gk1)
+        && isValidScore(data.ck1)
+        && isValidScore(data.dtbMhk)
+        && data.teacherComment is string && data.teacherComment.size() <= 500
+        && data.isPublished is bool
+        && data.showDtbMhk is bool
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPublishedCatalog(data) {
+      return data.keys().hasAll([
+          'teacherId', 'academicYearId', 'academicYearName',
+          'subjectId', 'subjectName', 'semester', 'publishedCount', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'teacherId', 'academicYearId', 'academicYearName',
+          'subjectId', 'subjectName', 'semester', 'publishedCount', 'updatedAt'
+        ])
+        && data.teacherId == request.auth.uid
+        && isValidId(data.academicYearId)
+        && data.academicYearName is string && data.academicYearName.size() >= 1 && data.academicYearName.size() <= 30
+        && isValidId(data.subjectId)
+        && data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 100
+        && data.semester is string && data.semester.size() >= 1 && data.semester.size() <= 50
+        && data.publishedCount is number && data.publishedCount >= 1
+        && data.updatedAt == request.time;
+    }
+
+    // 1. Teacher profiles (owner-only)
+    match /teachers/{teacherId} {
+      allow get: if isSignedIn() && isValidId(teacherId) && request.auth.uid == teacherId;
+      allow list: if false;
+      allow create, update: if isVerifiedTeacher() && isValidId(teacherId)
+        && isValidTeacherProfile(request.resource.data, teacherId);
+      allow delete: if false;
+    }
+
+    // 2. Academic years (teacher-owned)
+    match /academic_years/{yearId} {
+      allow get: if isSignedIn() && isValidId(yearId) && resource.data.teacherId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.teacherId == request.auth.uid;
+      allow create: if isVerifiedTeacher() && isValidId(yearId) && isValidAcademicYear(request.resource.data);
+      allow update: if isVerifiedTeacher() && isValidId(yearId)
+        && resource.data.teacherId == request.auth.uid
+        && isValidAcademicYear(request.resource.data)
+        && request.resource.data.teacherId == resource.data.teacherId;
+      allow delete: if isVerifiedTeacher() && isValidId(yearId) && resource.data.teacherId == request.auth.uid;
+    }
+
+    // 3. Subjects (teacher-owned)
+    match /subjects/{subjectId} {
+      allow get: if isSignedIn() && isValidId(subjectId) && resource.data.teacherId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.teacherId == request.auth.uid;
+      allow create: if isVerifiedTeacher() && isValidId(subjectId) && isValidSubject(request.resource.data);
+      allow update: if isVerifiedTeacher() && isValidId(subjectId)
+        && resource.data.teacherId == request.auth.uid
+        && isValidSubject(request.resource.data)
+        && request.resource.data.teacherId == resource.data.teacherId;
+      allow delete: if isVerifiedTeacher() && isValidId(subjectId) && resource.data.teacherId == request.auth.uid;
+    }
+
+    // 4. Classes (teacher-owned)
+    match /classes/{classId} {
+      allow get: if isSignedIn() && isValidId(classId) && resource.data.teacherId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.teacherId == request.auth.uid;
+      allow create: if isVerifiedTeacher() && isValidId(classId) && isValidClass(request.resource.data);
+      allow update: if isVerifiedTeacher() && isValidId(classId)
+        && resource.data.teacherId == request.auth.uid
+        && isValidClass(request.resource.data)
+        && request.resource.data.teacherId == resource.data.teacherId;
+      allow delete: if isVerifiedTeacher() && isValidId(classId) && resource.data.teacherId == request.auth.uid;
+    }
+
+    // 5. Full Gradebook rows (STRICTLY teacher-owned; anonymous reads blocked)
+    match /grades/{gradeId} {
+      allow get: if isSignedIn() && isValidId(gradeId) && resource.data.teacherId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.teacherId == request.auth.uid;
+      allow create: if isVerifiedTeacher() && isValidId(gradeId) && isValidGradePayload(request.resource.data);
+      allow update: if isVerifiedTeacher() && isValidId(gradeId)
+        && resource.data.teacherId == request.auth.uid
+        && isValidGradePayload(request.resource.data)
+        && request.resource.data.teacherId == resource.data.teacherId;
+      allow delete: if isVerifiedTeacher() && isValidId(gradeId) && resource.data.teacherId == request.auth.uid;
+    }
+
+    // 6. Published non-PII catalog (public read for dropdown filters only)
+    match /published_catalog/{catalogId} {
+      allow get: if isValidId(catalogId) && resource.data.publishedCount > 0;
+      allow list: if resource.data.publishedCount > 0;
+      allow create: if isVerifiedTeacher() && isValidId(catalogId) && isValidPublishedCatalog(request.resource.data);
+      allow update: if isVerifiedTeacher() && isValidId(catalogId)
+        && resource.data.teacherId == request.auth.uid
+        && isValidPublishedCatalog(request.resource.data)
+        && request.resource.data.teacherId == resource.data.teacherId;
+      allow delete: if isVerifiedTeacher() && isValidId(catalogId) && resource.data.teacherId == request.auth.uid;
+    }
+
+    // 7. Single-student public lookup (GET only by exact hashed ID; LIST strictly denied to prevent roster scraping)
+    match /public_lookups/{lookupId} {
+      allow get: if isValidId(lookupId) && resource.data.isPublished == true;
+      allow list: if false;
+      allow create: if isVerifiedTeacher() && isValidId(lookupId)
+        && isValidGradePayload(request.resource.data)
+        && request.resource.data.isPublished == true;
+      allow update: if isVerifiedTeacher() && isValidId(lookupId)
+        && resource.data.teacherId == request.auth.uid
+        && isValidGradePayload(request.resource.data)
+        && request.resource.data.teacherId == resource.data.teacherId
+        && request.resource.data.isPublished == true;
+      allow delete: if isVerifiedTeacher() && isValidId(lookupId) && resource.data.teacherId == request.auth.uid;
+    }
+  }
+}

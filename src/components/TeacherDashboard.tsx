@@ -29,7 +29,15 @@ import {
   exportGradebookToExcel,
   parseGradebookExcel,
 } from '../utils/excelParser';
-import { parseJsonResponse } from '../lib/api';
+import {
+  deleteClassGradesInFirestore,
+  fetchTeacherGrades,
+  fetchTeacherMeta,
+  importTeacherSheetsToFirestore,
+  updateTeacherGradeInFirestore,
+  updateVisibilityInFirestore,
+} from '../lib/gradebookService';
+import { getFriendlyFirestoreError } from '../lib/firestoreError';
 import { ImportPreviewModal } from './ImportPreviewModal';
 
 interface TeacherDashboardProps {
@@ -58,7 +66,7 @@ function formatScore(v: number | null): string {
 }
 
 export function TeacherDashboard({ onGoToStudentPortal }: TeacherDashboardProps) {
-  const { user, logout, authFetch } = useAuth();
+  const { user, logout } = useAuth();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [meta, setMeta] = useState<TeacherMetaResponse | null>(null);
@@ -101,13 +109,10 @@ export function TeacherDashboard({ onGoToStudentPortal }: TeacherDashboardProps)
       subjectId?: string;
       semester?: string;
     }) => {
+      if (!user) return;
       setLoadingMeta(true);
       try {
-        const res = await authFetch('/api/teacher/meta');
-        const data = await parseJsonResponse<TeacherMetaResponse>(
-          res,
-          'Không thể tải danh mục lớp học.'
-        );
+        const data = await fetchTeacherMeta(user.uid);
         setMeta(data);
 
         const nextYearId =
@@ -149,48 +154,44 @@ export function TeacherDashboard({ onGoToStudentPortal }: TeacherDashboardProps)
       } catch (err: unknown) {
         showNotice(
           'error',
-          err instanceof Error ? err.message : 'Không thể tải dữ liệu giáo viên.'
+          getFriendlyFirestoreError(err, 'Không thể tải dữ liệu giáo viên.')
         );
       } finally {
         setLoadingMeta(false);
       }
     },
-    [authFetch, selectedClassId, selectedSemester, selectedSubjectId, selectedYearId, showNotice]
+    [selectedClassId, selectedSemester, selectedSubjectId, selectedYearId, showNotice, user]
   );
 
   useEffect(() => {
     fetchMeta();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [user?.uid]);
 
   const fetchGrades = useCallback(async () => {
-    if (!selectedClassId || !selectedSubjectId || !selectedSemester) {
+    if (!user || !selectedClassId || !selectedSubjectId || !selectedSemester) {
       setGradesData(null);
       return;
     }
     setLoadingGrades(true);
     setConfirmDeleteClass(false);
     try {
-      const qs = new URLSearchParams({
+      const data = await fetchTeacherGrades({
+        teacherId: user.uid,
         classId: selectedClassId,
         subjectId: selectedSubjectId,
         semester: selectedSemester,
       });
-      const res = await authFetch(`/api/teacher/grades?${qs.toString()}`);
-      const data = await parseJsonResponse<TeacherGradesResponse>(
-        res,
-        'Không thể tải bảng điểm lớp học.'
-      );
       setGradesData(data);
     } catch (err: unknown) {
       showNotice(
         'error',
-        err instanceof Error ? err.message : 'Lỗi khi tải bảng điểm.'
+        getFriendlyFirestoreError(err, 'Lỗi khi tải bảng điểm lớp học.')
       );
     } finally {
       setLoadingGrades(false);
     }
-  }, [authFetch, selectedClassId, selectedSemester, selectedSubjectId, showNotice]);
+  }, [selectedClassId, selectedSemester, selectedSubjectId, showNotice, user]);
 
   useEffect(() => {
     fetchGrades();
@@ -245,23 +246,15 @@ export function TeacherDashboard({ onGoToStudentPortal }: TeacherDashboardProps)
     publishImmediately: boolean;
     showDtbMhk: boolean;
   }) => {
+    if (!user) return;
     setImporting(true);
     try {
-      const res = await authFetch('/api/teacher/import', {
-        method: 'POST',
-        body: JSON.stringify(payload),
+      const data = await importTeacherSheetsToFirestore({
+        teacherId: user.uid,
+        sheets: payload.sheets,
+        publishImmediately: payload.publishImmediately,
+        showDtbMhk: payload.showDtbMhk,
       });
-      const data = await parseJsonResponse<{
-        importedClasses: number;
-        upsertedStudents: number;
-        upsertedGrades: number;
-        lastSelection?: {
-          academicYearId: string;
-          classId: string;
-          subjectId: string;
-          semester: string;
-        } | null;
-      }>(res, 'Lỗi khi nhập sổ điểm.');
       setParsedWorkbook(null);
       showNotice(
         'success',
@@ -279,7 +272,7 @@ export function TeacherDashboard({ onGoToStudentPortal }: TeacherDashboardProps)
     } catch (err: unknown) {
       showNotice(
         'error',
-        err instanceof Error ? err.message : 'Không thể lưu dữ liệu sổ điểm.'
+        getFriendlyFirestoreError(err, 'Không thể lưu dữ liệu sổ điểm.')
       );
     } finally {
       setImporting(false);
@@ -307,14 +300,14 @@ export function TeacherDashboard({ onGoToStudentPortal }: TeacherDashboardProps)
   };
 
   const saveEditRow = async (gradeId: string) => {
-    if (!editDraft) return;
+    if (!user || !editDraft) return;
     setSavingRow(true);
     try {
-      const res = await authFetch(`/api/teacher/grades/${gradeId}`, {
-        method: 'PATCH',
-        body: JSON.stringify(editDraft),
+      await updateTeacherGradeInFirestore({
+        teacherId: user.uid,
+        gradeId,
+        draft: editDraft,
       });
-      await parseJsonResponse(res, 'Không thể lưu điểm.');
       setEditingGradeId(null);
       setEditDraft(null);
       await fetchGrades();
@@ -322,7 +315,7 @@ export function TeacherDashboard({ onGoToStudentPortal }: TeacherDashboardProps)
     } catch (err: unknown) {
       showNotice(
         'error',
-        err instanceof Error ? err.message : 'Lỗi khi cập nhật điểm.'
+        getFriendlyFirestoreError(err, 'Lỗi khi cập nhật điểm.')
       );
     } finally {
       setSavingRow(false);
@@ -334,29 +327,24 @@ export function TeacherDashboard({ onGoToStudentPortal }: TeacherDashboardProps)
     isPublished?: boolean;
     showDtbMhk?: boolean;
   }) => {
-    if (!selectedSubjectId || !selectedSemester) return;
+    if (!user || !selectedSubjectId || !selectedSemester) return;
     setTogglingVisibility(true);
     try {
-      const res = await authFetch('/api/teacher/visibility', {
-        method: 'PATCH',
-        body: JSON.stringify({
-          scope: params.scope,
-          classId: params.scope === 'class' ? selectedClassId : undefined,
-          subjectId: selectedSubjectId,
-          semester: selectedSemester,
-          academicYearId: selectedYearId || undefined,
-          isPublished: params.isPublished,
-          showDtbMhk: params.showDtbMhk,
-        }),
+      const data = await updateVisibilityInFirestore({
+        teacherId: user.uid,
+        scope: params.scope,
+        classId: params.scope === 'class' ? selectedClassId : undefined,
+        subjectId: selectedSubjectId,
+        semester: selectedSemester,
+        academicYearId: selectedYearId || undefined,
+        isPublished: params.isPublished,
+        showDtbMhk: params.showDtbMhk,
       });
-      const data = await parseJsonResponse<{ updatedCount: number }>(
-        res,
-        'Không thể cập nhật trạng thái hiển thị.'
-      );
       await fetchGrades();
 
       if (typeof params.isPublished === 'boolean') {
-        const scopeLabel = params.scope === 'class' ? 'lớp hiện tại' : 'toàn bộ các lớp của môn này';
+        const scopeLabel =
+          params.scope === 'class' ? 'lớp hiện tại' : 'toàn bộ các lớp của môn này';
         showNotice(
           'success',
           params.isPublished
@@ -374,7 +362,7 @@ export function TeacherDashboard({ onGoToStudentPortal }: TeacherDashboardProps)
     } catch (err: unknown) {
       showNotice(
         'error',
-        err instanceof Error ? err.message : 'Lỗi khi cập nhật trạng thái.'
+        getFriendlyFirestoreError(err, 'Lỗi khi cập nhật trạng thái.')
       );
     } finally {
       setTogglingVisibility(false);
@@ -382,28 +370,22 @@ export function TeacherDashboard({ onGoToStudentPortal }: TeacherDashboardProps)
   };
 
   const handleDeleteClassGrades = async () => {
-    if (!selectedClassId || !selectedSubjectId || !selectedSemester) return;
+    if (!user || !selectedClassId || !selectedSubjectId || !selectedSemester) return;
     setDeletingClass(true);
     try {
-      const qs = new URLSearchParams({
+      const data = await deleteClassGradesInFirestore({
+        teacherId: user.uid,
         classId: selectedClassId,
         subjectId: selectedSubjectId,
         semester: selectedSemester,
       });
-      const res = await authFetch(`/api/teacher/class-grades?${qs.toString()}`, {
-        method: 'DELETE',
-      });
-      const data = await parseJsonResponse<{ deletedCount: number }>(
-        res,
-        'Không thể xóa bảng điểm lớp.'
-      );
       setConfirmDeleteClass(false);
       showNotice('success', `Đã xóa ${data.deletedCount} bản ghi điểm của lớp.`);
       await fetchGrades();
     } catch (err: unknown) {
       showNotice(
         'error',
-        err instanceof Error ? err.message : 'Lỗi khi xóa bảng điểm.'
+        getFriendlyFirestoreError(err, 'Lỗi khi xóa bảng điểm.')
       );
     } finally {
       setDeletingClass(false);

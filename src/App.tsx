@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { StudentLookupPortal } from './components/StudentLookupPortal';
 import { TeacherDashboard } from './components/TeacherDashboard';
 import { TeacherLoginModal } from './components/TeacherLoginModal';
@@ -37,8 +38,10 @@ function PortalShell() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <PortalShell />
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <PortalShell />
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }

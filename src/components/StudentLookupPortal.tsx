@@ -11,7 +11,8 @@ import type { PublicLookupOption, StudentLookupResult } from '../types/gradebook
 import {
   fetchPublicLookupOptions,
   lookupPublicStudentGrade,
-} from '../lib/api';
+} from '../lib/gradebookService';
+import { getFriendlyFirestoreError } from '../lib/firestoreError';
 
 interface StudentLookupPortalProps {
   isTeacherSignedIn: boolean;
@@ -60,9 +61,10 @@ export function StudentLookupPortal({
       }
     } catch (err: unknown) {
       setOptionsError(
-        err instanceof Error
-          ? err.message
-          : 'Không thể kết nối đến máy chủ tra cứu điểm.'
+        getFriendlyFirestoreError(
+          err,
+          'Không thể tải danh sách năm học, học kỳ và môn học đang công bố.'
+        )
       );
     } finally {
       setLoadingOptions(false);
@@ -153,14 +155,15 @@ export function StudentLookupPortal({
         studentCode: trimmedCode,
         subjectId: selectedSubjectId,
         semester: selectedSemester,
-        academicYearId: selectedYearId || undefined,
+        academicYearId: selectedYearId,
       });
       setResult(record);
     } catch (err: unknown) {
       setLookupError(
-        err instanceof Error
-          ? err.message
-          : 'Không thể tra cứu điểm vào lúc này. Vui lòng thử lại.'
+        getFriendlyFirestoreError(
+          err,
+          'Không thể tra cứu điểm vào lúc này. Vui lòng thử lại.'
+        )
       );
     } finally {
       setSearching(false);

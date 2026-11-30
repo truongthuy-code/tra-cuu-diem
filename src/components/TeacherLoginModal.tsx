@@ -25,6 +25,14 @@ export function TeacherLoginModal({ open, onClose, onSuccess }: TeacherLoginModa
       const code = (err as { code?: string })?.code;
       if (code === 'auth/popup-closed-by-user') {
         setError('Cửa sổ đăng nhập đã đóng. Vui lòng thử lại.');
+      } else if (code === 'auth/unauthorized-domain') {
+        setError(
+          `Tên miền hiện tại (${window.location.hostname}) chưa được cấp phép trong Firebase Console → Authentication → Settings → Authorized domains.`
+        );
+      } else if (code === 'auth/operation-not-allowed') {
+        setError(
+          'Phương thức đăng nhập Google chưa được bật trong Firebase Console → Authentication → Sign-in method.'
+        );
       } else {
         setError('Không thể đăng nhập Google. Vui lòng cho phép cửa sổ bật lên (popup) và thử lại.');
       }
