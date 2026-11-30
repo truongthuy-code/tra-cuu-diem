@@ -1,0 +1,6 @@
+{
+  "name": "Cổng Tra Cứu Điểm Kiểm Tra Trực Tuyến",
+  "description": "Hệ thống quản lý sổ điểm đa sheet Excel cho giáo viên và cổng tra cứu điểm trực tuyến bảo mật theo mã học sinh.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
